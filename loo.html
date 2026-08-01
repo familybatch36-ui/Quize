@@ -1,0 +1,356 @@
+
+    <!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>منصة الاختبار التفاعلية</title>
+    <!-- مكتبة EmailJS -->
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: #f4f7f6;
+            color: #333;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .quiz-container {
+            background: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 600px;
+            padding: 30px;
+            position: relative;
+        }
+
+        .quiz-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 15px;
+            margin-bottom: 25px;
+        }
+
+        .progress-text {
+            font-size: 0.95rem;
+            color: #7f8c8d;
+            font-weight: 600;
+        }
+
+        .timer-badge {
+            background-color: #e74c3c;
+            color: #fff;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: bold;
+        }
+
+        .question-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: #2c3e50;
+            line-height: 1.5;
+        }
+
+        .options-list {
+            list-style: none;
+        }
+
+        .option-item {
+            background: #f8f9fa;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            padding: 14px 18px;
+            margin-bottom: 12px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-size: 1rem;
+            color: #34495e;
+        }
+
+        .option-item:hover {
+            background: #eef2f5;
+            border-color: #3498db;
+        }
+
+        .progress-bar-container {
+            width: 100%;
+            height: 6px;
+            background-color: #eee;
+            border-radius: 3px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            background-color: #3498db;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .user-info-box {
+            text-align: center;
+        }
+
+        .user-info-box input {
+            width: 100%;
+            padding: 12px;
+            margin: 15px 0;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+
+        .btn-start, .btn-restart {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 1rem;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.3s ease;
+            width: 100%;
+        }
+
+        .result-box {
+            display: none;
+            text-align: center;
+            padding: 20px 0;
+        }
+
+        .sending-status {
+            font-size: 0.9rem;
+            color: #7f8c8d;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="quiz-container">
+    
+    <!-- شاشة إدخال الاسم -->
+    <div id="startScreen" class="user-info-box">
+        <h2>أهلاً بك في الاختبار</h2>
+        <p style="margin-top: 10px; color: #666;">الرجاء إدخال اسمك للبدء:</p>
+        <input type="text" id="userNameInput" placeholder="اكتب اسمك الكامل هنا..." required>
+        <button class="btn-start" onclick="initQuiz()">بدء الاختبار</button>
+    </div>
+</script>
+
+</body>
+</html><!-- شاشة الأسئلة -->
+    <div id="quizScreen" style="display: none;">
+        <div class="quiz-header">
+            <span class="progress-text" id="progressText">السؤال 1</span>
+            <span class="timer-badge" id="timer">الوقت: 30s</span>
+        </div>
+
+        <div class="progress-bar-container">
+            <div class="progress-bar-fill" id="progressBar"></div>
+        </div>
+
+        <div class="question-title" id="questionTitle">جاري تحميل السؤال...</div>
+        
+        <div class="options-list" id="optionsContainer"></div>
+    </div>
+
+    <!-- شاشة النتيجة -->
+    <div id="resultScreen" class="result-box">
+        <h2 id="resultTitle">اكتمل الاختبار!</h2>
+        <p id="resultScore" style="margin: 15px 0; font-size: 1.2rem;"></p>
+        <p id="timeTakenText" style="color: #2c3e50; font-weight: bold; margin-bottom: 15px;"></p>
+        <p id="sendingStatus" class="sending-status"></p>
+        <button class="btn-restart" onclick="location.reload()" style="margin-top: 15px;">إعادة الاختبار</button>
+    </div>
+
+</div>
+
+<script>
+    // 1. مصفوفة الأسئلة
+    const quizData = [
+        {
+            question: "ما هي عاصمة المملكة العربية السعودية؟",
+            options: ["جدة", "الرياض", "الدمام", "مكة المكرمة"],
+            correct: 1
+        },
+        {
+            question: "أي مما يلي يُستخدم لتنسيق وتصميم صفحات الويب؟",
+            options: ["Python", "HTML", "CSS", "C++"],
+            correct: 2
+        },
+        {
+            question: "كم عدد أضلاع الشكل السداسي المنتظم؟",
+            options: ["5 أضلاع", "6 أضلاع", "7 أضلاع", "8 أضلاع"],
+            correct: 1
+        }
+    ];
+
+    // 2. المتغيرات العامة
+    let currentQuestionIndex = 0;
+    let timeLeft = 30;
+    let timerInterval = null;
+    const QUESTION_TIME = 30;
+    let score = 0;
+
+    let userName = "";
+    let startTime = null;
+    let totalTimeInSeconds = 0;
+    let userAnswersLog = [];
+
+    // تهيئة مكتبة EmailJS بشكل آمن لا يعطل الكود
+    if (typeof emailjs !== 'undefined') {
+        try {
+            emailjs.init("zOZbA7-xUf1kpGfhH");
+        } catch (e) {
+            console.log("EmailJS init bypassed");
+        }
+    }
+
+    function initQuiz() {
+        const input = document.getElementById('userNameInput');
+        if (!input.value.trim()) {
+            alert("يرجى كتابة الاسم أولاً!");
+            return;
+        }
+        userName = input.value.trim();
+        document.getElementById('startScreen').style.display = 'none';
+        document.getElementById('quizScreen').style.display = 'block';
+        
+        startTime = new Date();
+        loadQuestion();
+    }
+
+    function loadQuestion() {
+        clearInterval(timerInterval);
+        timeLeft = QUESTION_TIME;
+        updateTimerDisplay();
+
+        const currentData = quizData[currentQuestionIndex];
+
+        document.getElementById('progressText').innerText = `السؤال ${currentQuestionIndex + 1} من ${quizData.length}`;
+        document.getElementById('progressBar').style.width = `${((currentQuestionIndex) / quizData.length) * 100}%`;
+        document.getElementById('questionTitle').innerText = `${currentQuestionIndex + 1}. ${currentData.question}`;
+
+        const optionsContainer = document.getElementById('optionsContainer');
+        optionsContainer.innerHTML = '';
+
+        currentData.options.forEach((optionText, index) => {
+            const optionBtn = document.createElement('div');
+            optionBtn.className = 'option-item';
+            optionBtn.innerText = optionText;
+            optionBtn.onclick = () => handleAnswer(index);
+            optionsContainer.appendChild(optionBtn);
+        });
+
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            updateTimerDisplay();
+
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                recordAnswer(-1);
+                nextQuestion();
+            }
+        }, 1000);
+    }
+
+    function updateTimerDisplay() {
+        document.getElementById('timer').innerText = `الوقت: ${timeLeft}s`;
+    }
+
+    function handleAnswer(selectedIndex) {
+        clearInterval(timerInterval);
+        
+        if (selectedIndex === quizData[currentQuestionIndex].correct) {
+            score++;
+        }
+
+        recordAnswer(selectedIndex);
+        nextQuestion();
+    }
+
+    function recordAnswer(selectedIndex) {
+        const currentData = quizData[currentQuestionIndex];
+        const selectedText = selectedIndex >= 0 ? currentData.options[selectedIndex] : "انتهى الوقت دون إجابة";
+        
+        userAnswersLog.push({
+            question: currentData.question,
+            selected: selectedText,
+            isCorrect: selectedIndex === currentData.correct
+        });
+    }
+
+    function nextQuestion() {
+        currentQuestionIndex++;
+        if (currentQuestionIndex < quizData.length) {
+            loadQuestion();
+        } else {
+            showResults();
+        }
+    }
+
+    function showResults() {
+        const endTime = new Date();
+        totalTimeInSeconds = Math.round((endTime - startTime) / 1000);
+        const minutes = Math.floor(totalTimeInSeconds / 60);
+        const seconds = totalTimeInSeconds % 60;
+        const timeFormatted = `${minutes} دقيقة و ${seconds} ثانية`;
+
+        document.getElementById('quizScreen').style.display = 'none';
+        document.getElementById('resultScreen').style.display = 'block';
+
+        const percentage = (score / quizData.length) * 100;
+        document.getElementById('resultScore').innerHTML = `النتيجة: <strong>${score}</strong> من <strong>${quizData.length}</strong> (${percentage.toFixed(0)}%)`;
+        document.getElementById('timeTakenText').innerText = `الوقت المستغرق كامل الاختبار: ${timeFormatted}`;
+
+        sendEmailToAdmin(timeFormatted);
+    }
+
+    function sendEmailToAdmin(timeFormatted) {
+        let answersSummary = userAnswersLog.map((item, index) => 
+            `س${index + 1}: ${item.question}\n- الإجابة: ${item.selected} (${item.isCorrect ? 'صحيحة ✅' : 'خاطئة ❌'})\n`
+        ).join("\n");
+
+        const templateParams = {
+            user_name: userName,
+            score: `${score} / ${quizData.length}`,
+            time_taken: timeFormatted,
+            answers_detail: answersSummary,
+            date_time: new Date().toLocaleString('ar-SA')
+        };
+
+        if (typeof emailjs !== 'undefined' && typeof emailjs.send === 'function') {
+            emailjs.send('service_bmeapx7', 'template_q3u3jp9', templateParams)
+                .then(function(response) {
+                   document.getElementById('sendingStatus').innerText = "تم إرسال نتيجتك بنجاح إلى صانع الموقع! ✅";
+                   document.getElementById('sendingStatus').style.color = "green";
+                }, function(error) {
+                   document.getElementById('sendingStatus').innerText = "ملاحظة: لم يتم تفعيل مفاتيح EmailJS الحقيقية بعد.";
+                });
+        } else {
+            document.getElementById('sendingStatus').innerText = "وضع التجربة (عرض النتيجة فقط).";
+        }
+    }
+</script>
+
+</body>
+</html>
